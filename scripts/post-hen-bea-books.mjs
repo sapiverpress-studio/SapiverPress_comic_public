@@ -37,6 +37,8 @@ async function existingPins(fetchImpl,token,boardId){
  throw Error('Pinterest board scan incomplete: refusing duplicates');
 }
 export async function runBookPublisher({fetchImpl=fetch,env=process.env,now=Date.now(),stateFile=STATE}={}){
+ const target=env.BOOK_PIN_TARGET||'';
+ if(target&&!BOOK.test(target))throw Error('Invalid requested paperback ID');
  const res=await fetchImpl(FEED,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
  // Deploy order is independent; no work until the new endpoint exists.
  if(res.status===404)return {phase:'feed_not_installed',created:0};
@@ -46,7 +48,8 @@ export async function runBookPublisher({fetchImpl=fetch,env=process.env,now=Date
  try{state=JSON.parse(await fs.readFile(stateFile,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;state={schemaVersion:1,boardName:BOARD_NAME,byBookId:{}};}
  if(state.schemaVersion!==1||state.boardName!==BOARD_NAME||!state.byBookId||typeof state.byBookId!=='object'||Array.isArray(state.byBookId))throw Error('Invalid paperback receipts');
  for(const [id,r] of Object.entries(state.byBookId))if(!BOOK.test(id)||!PIN.test(r?.pinId||'')||r.link!==linkFor(id))throw Error('Invalid saved paperback receipt');
- const pending=items.filter(i=>!state.byBookId[i.bookId]);
+ const pending=items.filter(i=>!state.byBookId[i.bookId]&&(!target||i.bookId===target));
+ if(target&&!items.some(i=>i.bookId===target))return {phase:'target_not_approved',created:0};
  if(!pending.length)return {phase:'up_to_date',created:0};
  // Confirm the actual customer landing page includes exactly this book and its affiliate button.
  // Fetch before touching Pinterest credentials. A wrong or unavailable destination cannot be posted.
