@@ -42,3 +42,18 @@ test('recovers remote Pin, rejects unavailable library, and does not record fail
   const failed=mock({failPost:true});await assert.rejects(runBookPublisher({...args,fetchImpl:failed.fetchImpl,stateFile:path.join(temp,'failed')}),/429/);await assert.rejects(fs.readFile(path.join(temp,'failed')),{code:'ENOENT'});
  }finally{await fs.rm(temp,{recursive:true,force:true});}
 });
+
+test('immediate dispatch processes only the approved requested ID; no unrelated posts',async()=>{
+ const temp=await fs.mkdtemp(path.join(os.tmpdir(),'book-pin-target-'));
+ try{
+  const m=mock(),stateFile=path.join(temp,'receipt.json'),args={fetchImpl:m.fetchImpl,now,stateFile};
+  assert.deepEqual(await runBookPublisher({...args,env:{BOOK_PIN_TARGET:'hb-'+'b'.repeat(32)}}),{phase:'target_not_approved',created:0});
+  assert.equal(m.calls.length,1);assert.equal(m.writes.length,0);
+  await assert.rejects(runBookPublisher({...args,env:{BOOK_PIN_TARGET:'invalid'}}),/Invalid requested/);
+  assert.equal(m.calls.length,1);
+  const other='hb-'+'c'.repeat(32),otherItem={...item,bookId:other,link:base+'?book='+other,image:base+other+'/pages/00.jpg'};
+  const exact=await runBookPublisher({...args,env:{...env(path.join(temp,'rotate')),BOOK_PIN_TARGET:id},fetchImpl:async(url,o)=>url===FEED?{ok:true,json:async()=>({...feed,items:[otherItem,item]})}:m.fetchImpl(url,o)});
+  assert.equal(exact.created,1);assert.equal(m.writes[0].link,link);
+  assert.equal((await runBookPublisher({...args,env:{BOOK_PIN_TARGET:id}})).created,0);assert.equal(m.writes.length,1);
+ }finally{await fs.rm(temp,{recursive:true,force:true});}
+});
