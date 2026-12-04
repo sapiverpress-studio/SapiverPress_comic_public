@@ -3,6 +3,13 @@ on:
   schedule:
     - cron: '45 * * * *'
   workflow_dispatch:
+    inputs:
+      book_id:
+        description: Optional approved book ID; blank drains one pending paperback
+        required: false
+        type: string
+  repository_dispatch:
+    types: [sapiver_hen_bea_book_launch]
 permissions:
   contents: write
 
@@ -48,6 +55,7 @@ jobs:
           PINTEREST_APP_ID: ${{ secrets.PINTEREST_APP_ID }}
           PINTEREST_APP_SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
           GH_TOKEN: ${{ secrets.COMIC_GITHUB_TOKEN }}
+          BOOK_PIN_TARGET: ${{ inputs.book_id || github.event.client_payload.book_id || '' }}
         run: node scripts/post-hen-bea-books.mjs
 
       - name: Persist Pinterest rotating credential without exposing it
