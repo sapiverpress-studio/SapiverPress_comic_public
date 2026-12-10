@@ -1,0 +1,58 @@
+name: Publish approved SATPIN three-book offer
+on:
+  push:
+    branches: [main]
+    paths: [social/satpin-offer-20261210/request.json]
+permissions:
+  contents: write
+concurrency:
+  group: sapiver-pinterest-token-rotation
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'sapiverpress-studio/SapiverPress_comic_public' && github.actor == 'sapiverpress-studio' && github.actor_id == '240132468' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            scripts
+            social/satpin-offer-20261210
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Publish approved promotion and retain one receipt per channel
+        env:
+          META_SYSTEM_TOKEN: ${{ secrets.META_SYSTEM_USER_TOKEN || secrets.META_SYSTEM_USER_TOKEN_TEST }}
+          FB_PAGE_FALLBACK: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_TARGET: ${{ secrets.FB_PAGE_ID }}
+          IG_ACCOUNT_TARGET: ${{ secrets.INSTAGRAM_BUSINESS_ACCOUNT_ID }}
+          PINTEREST_REFRESH_TOKEN: ${{ secrets.PINTEREST_REFRESH_TOKEN }}
+          PINTEREST_CLIENT_ID: ${{ secrets.PINTEREST_CLIENT_ID }}
+          PINTEREST_CLIENT_SECRET: ${{ secrets.PINTEREST_CLIENT_SECRET }}
+          PINTEREST_APP_ID: ${{ secrets.PINTEREST_APP_ID }}
+          PINTEREST_APP_SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
+          PINTEREST_REFRESH_TOKEN_OUT: ${{ runner.temp }}/satpin-offer-refresh.txt
+          GH_TOKEN: ${{ secrets.COMIC_GITHUB_TOKEN }}
+        run: |
+          git config user.name sapiver-offer-bot
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          node --check scripts/post-satpin-offer-20261210.mjs
+          node scripts/post-satpin-offer-20261210.mjs
+      - name: Preserve existing Pinterest credential rotation
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.COMIC_GITHUB_TOKEN }}
+          ROTATED_FILE: ${{ runner.temp }}/satpin-offer-refresh.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -s "$ROTATED_FILE" ]]; then
+            token="$(<"$ROTATED_FILE")"
+            [[ "$token" == pinr* ]]
+            printf '%s' "$token" | gh secret set PINTEREST_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY"
+            unset token
+            rm -f "$ROTATED_FILE"
+          fi
