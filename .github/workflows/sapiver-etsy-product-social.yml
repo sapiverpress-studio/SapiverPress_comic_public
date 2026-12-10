@@ -1,0 +1,144 @@
+name: Sapiver Prints product posts · Facebook and Instagram
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Plan is read-only. Publish requires explicit product approval."
+        type: choice
+        options: [plan, publish]
+        default: plan
+      scope:
+        description: "SATPIN pilot or up to four missing active products"
+        type: choice
+        options: [satpin, all_missing]
+        default: satpin
+      confirm:
+        description: "For approved publication only: PUBLISH_PRODUCTS"
+        type: string
+        required: false
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/sapiver-etsy-product-social.yml
+      - social/product-social/requests/*.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sapiver-etsy-product-social
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: github.repository == 'sapiverpress-studio/SapiverPress_comic_public' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      scope: ${{ steps.mode.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: mode
+        env:
+          DISPATCH_MODE: ${{ inputs.mode }}
+          DISPATCH_SCOPE: ${{ inputs.scope }}
+          DISPATCH_CONFIRM: ${{ inputs.confirm }}
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const env=process.env;
+          let mode='plan',scope='satpin';
+          const owner=env.GITHUB_ACTOR_ID==='240132468' && env.GITHUB_ACTOR==='sapiverpress-studio';
+          if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){
+            if(!['plan','publish'].includes(env.DISPATCH_MODE)||!['satpin','all_missing'].includes(env.DISPATCH_SCOPE))throw Error('Invalid dispatch choice');
+            scope=env.DISPATCH_SCOPE;
+            if(env.DISPATCH_MODE==='publish'){
+              if(!owner||env.DISPATCH_CONFIRM!=='PUBLISH_PRODUCTS'||env.GITHUB_RUN_ATTEMPT!=='1')throw Error('Explicit owner product approval required');
+              mode='publish';
+            }
+          }else if(env.GITHUB_EVENT_NAME==='push'){
+            if(/^[a-f0-9]{40}$/.test(env.BEFORE)&&!/^0+$/.test(env.BEFORE)){
+              const changes=execFileSync('git',['diff','--name-status','--no-renames',env.BEFORE,env.GITHUB_SHA],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
+              const requestChanges=changes.filter(row=>row.includes('social/product-social/requests/'));
+              if(requestChanges.length){
+                const valid=/^A\tsocial\/product-social\/requests\/[a-f0-9]{24}\.json$/.test(changes[0]);
+                if(changes.length!==1||!valid||!owner||env.GITHUB_RUN_ATTEMPT!=='1')throw Error('Owner-only single publication request required');
+                const request=JSON.parse(fs.readFileSync(changes[0].slice(2),'utf8'));
+                const age=Date.now()-Date.parse(request.requestedAt);
+                if(Object.keys(request).sort().join(',')!=='command,requestedAt,scope'||request.command!=='PUBLISH_PRODUCTS'||!['satpin','all_missing'].includes(request.scope)||!Number.isFinite(age)||age< -60000||age>15*60*1000)throw Error('Stale or invalid publication request');
+                mode='publish';scope=request.scope;
+              }
+            }
+          }else throw Error('Unsupported trigger');
+          fs.appendFileSync(env.GITHUB_OUTPUT,'mode='+mode+'\nscope='+scope+'\n');
+          NODE
+
+  plan:
+    needs: gate
+    if: needs.gate.outputs.mode == 'plan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run local contracts before contacting Meta
+        run: node --test test/product-social*.test.mjs
+      - name: Install image fitter
+        run: command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y imagemagick)
+      - name: Read existing posts and verify the product images without publishing
+        env:
+          SOCIAL_MODE: plan
+          SOCIAL_SCOPE: ${{ needs.gate.outputs.scope }}
+          SOCIAL_MAGICK: convert
+          META_SYSTEM_TOKEN: ${{ secrets.META_SYSTEM_USER_TOKEN || secrets.META_SYSTEM_USER_TOKEN_TEST }}
+          FB_PAGE_FALLBACK: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_TARGET: ${{ secrets.FB_PAGE_ID }}
+          IG_ACCOUNT_TARGET: ${{ secrets.INSTAGRAM_BUSINESS_ACCOUNT_ID }}
+        run: node scripts/product-social.mjs
+
+  publish:
+    needs: gate
+    if: needs.gate.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run local contracts before contacting Meta
+        run: node --test test/product-social*.test.mjs
+      - name: Install image fitter
+        run: command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y imagemagick)
+      - name: Publish approved missing product posts
+        env:
+          SOCIAL_MODE: publish
+          SOCIAL_SCOPE: ${{ needs.gate.outputs.scope }}
+          SOCIAL_CONFIRM: PUBLISH_PRODUCTS
+          SOCIAL_MAGICK: convert
+          META_SYSTEM_TOKEN: ${{ secrets.META_SYSTEM_USER_TOKEN || secrets.META_SYSTEM_USER_TOKEN_TEST }}
+          FB_PAGE_FALLBACK: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_TARGET: ${{ secrets.FB_PAGE_ID }}
+          IG_ACCOUNT_TARGET: ${{ secrets.INSTAGRAM_BUSINESS_ACCOUNT_ID }}
+        run: |
+          git config user.name 'sapiver-product-social-bot'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node scripts/product-social.mjs
