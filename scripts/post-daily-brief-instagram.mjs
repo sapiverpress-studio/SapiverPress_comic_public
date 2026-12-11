@@ -25,7 +25,17 @@ if (manifest.date !== date || manifest.candidate_id !== candidate || release.can
 const metadata = readJson(source('reports', 'daily-intelligence', date, 'episode-metadata.json'));
 if (!/^[a-z0-9][a-z0-9-]*$/i.test(metadata.slug || '')) throw new Error('Invalid episode slug.');
 const caption = String(metadata.short?.description || metadata.episode?.episode_description || metadata.short?.title || 'Sapiver Forge Daily Brief').trim();
-const videoUrl = `https://suite.sapiverpress.co.uk/podcast/episodes/${encodeURIComponent(metadata.slug)}-short.mp4`;
+const filename = `${metadata.slug}-short.mp4`;
+const netlify = readJson(source('news-intelligence', date, 'netlify-release.json'));
+if (netlify.date !== date || netlify.candidate_id !== candidate || netlify.status !== 'deployed') throw new Error('Missing matching website deployment receipt.');
+const originSha = String(process.env.SOURCE_SHA || '').trim();
+const recovery = netlify.scope === 'website_only';
+if (recovery && !/^[a-f0-9]{40}$/.test(originSha)) throw new Error('An exact approved source commit is required for recovered video.');
+const publishedShort = source('public', 'podcast', 'episodes', filename);
+if (recovery && (!fs.existsSync(publishedShort) || fs.statSync(publishedShort).size < 1000)) throw new Error('Recovered Short is missing from the approved source commit.');
+const videoUrl = recovery
+  ? `https://raw.githubusercontent.com/sapiverpress-studio/SapiverForge/${originSha}/public/podcast/episodes/${encodeURIComponent(filename)}`
+  : `https://suite.sapiverpress.co.uk/podcast/episodes/${encodeURIComponent(filename)}`;
 
 fs.mkdirSync(receiptDir, { recursive: true });
 const receiptPath = path.join(receiptDir, 'instagram-reel.json');
