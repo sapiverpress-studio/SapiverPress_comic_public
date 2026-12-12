@@ -1,7 +1,7 @@
 {
   "pinterest": {
-    "status": "check_required",
-    "reason": "unverified_provider_result"
+    "status": "reserved",
+    "recovery": "image_pin"
   },
   "facebook": {
     "status": "published",
