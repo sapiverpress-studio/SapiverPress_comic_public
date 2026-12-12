@@ -1,6 +1,7 @@
 {
   "pinterest": {
-    "status": "reserved"
+    "status": "check_required",
+    "reason": "unverified_provider_result"
   },
   "facebook": {
     "status": "reserved"
