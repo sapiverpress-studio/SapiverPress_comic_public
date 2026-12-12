@@ -1,0 +1,55 @@
+name: Recover One More Letter Pinterest Pin
+on:
+  push:
+    branches: [main]
+    paths: ['social/hen-bea-phonics/2026-12-12/recover-pinterest.json']
+permissions:
+  contents: write
+concurrency:
+  group: sapiver-pinterest-token-rotation
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'sapiverpress-studio/SapiverPress_comic_public' && github.actor == 'sapiverpress-studio' && github.actor_id == '240132468' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            scripts
+            social/hen-bea-phonics
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Publish approved phonics spotlight and retain one receipt per channel
+        env:
+          PINTEREST_REFRESH_TOKEN: ${{ secrets.PINTEREST_REFRESH_TOKEN }}
+          PINTEREST_CLIENT_ID: ${{ secrets.PINTEREST_CLIENT_ID }}
+          PINTEREST_CLIENT_SECRET: ${{ secrets.PINTEREST_CLIENT_SECRET }}
+          PINTEREST_APP_ID: ${{ secrets.PINTEREST_APP_ID }}
+          PINTEREST_APP_SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
+          PINTEREST_REFRESH_TOKEN_OUT: ${{ runner.temp }}/hen-bea-phonics-refresh.txt
+          GH_TOKEN: ${{ secrets.COMIC_GITHUB_TOKEN }}
+        run: |
+          git config user.name sapiver-offer-bot
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          node --check scripts/recover-pinterest-20261212.mjs
+          node scripts/recover-pinterest-20261212.mjs
+      - name: Preserve existing Pinterest credential rotation
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.COMIC_GITHUB_TOKEN }}
+          ROTATED_FILE: ${{ runner.temp }}/hen-bea-phonics-refresh.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -s "$ROTATED_FILE" ]]; then
+            token="$(<"$ROTATED_FILE")"
+            [[ "$token" == pinr* ]]
+            printf '%s' "$token" | gh secret set PINTEREST_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY"
+            unset token
+            rm -f "$ROTATED_FILE"
+          fi
+

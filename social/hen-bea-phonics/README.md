@@ -35,3 +35,5 @@ Etsy, email, Stories, TikTok, or paid advertising.
 YouTube does not make URLs in Shorts descriptions clickable. The workflow
 includes the exact link in the description and the renderer puts the site
 address on screen. Facebook and Pinterest posts link to the companion book.
+
+If Pinterest cannot prepare its video, the workflow uses the reviewed cover as a regular image Pin with the same link. It attempts the Pin creation only once.

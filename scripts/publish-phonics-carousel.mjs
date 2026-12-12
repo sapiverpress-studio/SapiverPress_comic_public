@@ -45,6 +45,7 @@ async function pinterest(imageUrl,bytes){
  };
  const b=await api('boards/'+targetBoard);
  assert(b.id===targetBoard&&b.name==='Sapiver Prints');
+ const media=await (async()=>{
  const registered=await api('media',{media_type:'video'});
  assert(digits(registered.media_id));
  const upload=new URL(registered.upload_url);
@@ -58,18 +59,24 @@ async function pinterest(imageUrl,bytes){
  const added=await safeFetch(upload,{method:'POST',body:form,signal:AbortSignal.timeout(60000)});
  if(!added.ok)throw Error('pinterest_http_'+added.status);
  let ready=false;
- for(let n=0;n<24;n++){
+ for(let n=0;n<54;n++){
   const state=await api('media/'+registered.media_id);
   if(state.status==='succeeded'){ready=true;break;}
   assert(['registered','processing'].includes(state.status));
-  await new Promise(r=>setTimeout(r,3000));
+  await new Promise(r=>setTimeout(r,5000));
  }
- assert(ready);
- const pin=await api('pins',{board_id:targetBoard,title,description,link:destination,alt_text:title,media_source:{source_type:'video_id',cover_image_url:imageUrl,media_id:registered.media_id}});
+ if(!ready) throw Error('video_processing_timeout');
+ return {source_type:'video_id',cover_image_url:imageUrl,media_id:registered.media_id};
+ })().catch(e=>{
+  console.log('PHONICS_PIN_VIDEO_PREP_FAILED '+(/^pinterest_http_\d+$|^video_processing_timeout$/.test(e.message)?e.message:'verification_required'));
+  return {source_type:'image_url',url:imageUrl,is_standard:true};
+ });
+ // Never fall back after a POST /pins attempt: it could already have posted.
+ const pin=await api('pins',{board_id:targetBoard,title,description,link:destination,alt_text:title,media_source:media});
  assert(/^\d+$/.test(pin.id)&&pin.board_id===targetBoard);
  const observed=await api('pins/'+pin.id);
  assert(observed.id===pin.id&&observed.board_id===targetBoard&&observed.title===title&&observed.link===destination);
- return {id:pin.id,url:'https://www.pinterest.com/pin/'+pin.id+'/'};
+ return {id:pin.id,url:'https://www.pinterest.com/pin/'+pin.id+'/',format:media.source_type==='video_id'?'video':'image'};
 }
 
 const digits=(s)=> /^\d+(?:_\d+)?$/.test(String(s||''));
