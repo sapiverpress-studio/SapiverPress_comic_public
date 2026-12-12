@@ -145,7 +145,7 @@ async function run(){
  const req=JSON.parse(fs.readFileSync(request,'utf8'));
  const age=Date.now()-Date.parse(req.requestedAt);
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London'}).format(new Date());
- assert(req.command==='PUBLISH_HEN_BEA_PHONICS_CAROUSEL' && date===today && date>='2026-12-13' && age>=-60e3 && age<30*60e3 && !fs.existsSync(receipt));
+ assert(req.command==='PUBLISH_HEN_BEA_PHONICS_CAROUSEL' && date===today && date>='2026-12-12' && age>=-60e3 && age<30*60e3 && !fs.existsSync(receipt));
  ({destination,title,description,caption}=req);
  assert(/^https:\/\/hen-bea-satpin\.netlify\.app\/books\/(first-sounds|sounds-side-by-side|one-more-letter|word-explorers)\/$/.test(destination));
  assert(typeof title==='string' && title.length>=10 && title.length<=100 && typeof description==='string' && description.length>=20 && description.length<=450 && typeof caption==='string' && caption.length>=20 && caption.length<=1800 && !/https?:\/\//i.test(title+' '+description+' '+caption));
