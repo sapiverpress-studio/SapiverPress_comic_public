@@ -1,0 +1,16 @@
+{
+  "title": "Can you read ‘sat’? | Hen & Bea First Sounds",
+  "description": "Read s, a and t in order, then slide the sounds together. Check the word with a picture and try another in Hen & Bea’s free First Sounds practice activities.",
+  "caption": "A one-word phonics game: point to s, a and t, say each sound and slide them together. Then check the picture and act out ‘sat’. Try another word in Hen & Bea’s free First Sounds activities.",
+  "destination": "https://hen-bea-satpin.netlify.app/books/first-sounds/",
+  "command": "PUBLISH_HEN_BEA_PHONICS_CAROUSEL",
+  "requestedAt": "2026-12-15T07:01:24Z",
+  "sha256": {
+    "01.jpg": "669291037449d5041764dfe5884d3c0c112200931ecf80f1641138cfe7c69dba",
+    "02.jpg": "ba36eb090ee97ba6b45b85b0313f5fdc525e4d1f005fc5577e1907e396c9b082",
+    "03.jpg": "8756b3113449bcf40d5c00e82465c91104d411b6e91d57e7858faedd55de1e20",
+    "04.jpg": "33441771bdbd561ed39b5fac1641ea035a5e7955655a6cbdcc12ae0bbfc940d3",
+    "pin.jpg": "818b6d3197324a4405cc12528ba0b77eeef4b753559592bb21e39f1bb1820111",
+    "short.mp4": "210da2886deda31804a4038d944c6eab4dfc73fbf281a82ff518b832f7985afe"
+  }
+}
