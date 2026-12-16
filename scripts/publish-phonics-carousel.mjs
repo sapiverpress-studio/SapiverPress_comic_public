@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {pinterestToken} from './post-sapiver-prints.mjs';
 const env=process.env;
 const folder='social/hen-bea-phonics';
-let dir,receipt,destination,title,description,caption;
+let dir,receipt,destination,title,description,caption,videoCaption;
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe']}).trim();
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const targetBoard='1038924276479981121';
@@ -34,7 +34,7 @@ async function targets(){
  const graph=meta(token);
  const [p,i]=await Promise.all([graph('me',{query:{fields:'id,instagram_business_account'}}),graph(igId,{query:{fields:'id,username'}})]);
  assert(p.id===pageId&&p.instagram_business_account?.id===igId&&i.id===igId&&i.username.toLowerCase()==='sapiverpress');
- return {graph,pageId,igId};
+ return {graph,pageId,igId,token};
 }
 async function pinterest(imageUrl,bytes){
  const token=await pinterestToken(safeFetch,env);
@@ -69,10 +69,11 @@ async function pinterest(imageUrl,bytes){
  return {source_type:'video_id',cover_image_url:imageUrl,media_id:registered.media_id};
  })().catch(e=>{
   console.log('PHONICS_PIN_VIDEO_PREP_FAILED '+(/^pinterest_http_\d+$|^video_processing_timeout$/.test(e.message)?e.message:'verification_required'));
+if(videoCaption)throw e;
   return {source_type:'image_url',url:imageUrl,is_standard:true};
  });
  // Never fall back after a POST /pins attempt: it could already have posted.
- const pin=await api('pins',{board_id:targetBoard,title,description,link:destination,alt_text:title,media_source:media});
+ const pin=await api('pins',{board_id:targetBoard,title,description:videoCaption??description,link:destination,alt_text:title,media_source:media});
  assert(/^\d+$/.test(pin.id)&&pin.board_id===targetBoard);
  const observed=await api('pins/'+pin.id);
  assert(observed.id===pin.id&&observed.board_id===targetBoard&&observed.title===title&&observed.link===destination);
@@ -81,6 +82,40 @@ async function pinterest(imageUrl,bytes){
 
 const digits=(s)=> /^\d+(?:_\d+)?$/.test(String(s||''));
 const graphPost=(graph,path,params)=>graph(path,{method:'POST',params});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function facebookVideo({graph,pageId,token},url){
+ const endpoint='https://graph-video.facebook.com/v24.0/'+pageId+'/videos';
+ const res=await safeFetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token},body:new URLSearchParams({file_url:url,description:videoCaption,published:'true'}),signal:AbortSignal.timeout(90000)});
+ if(!res.ok)throw Error('meta_http_'+res.status);
+ const video=await res.json();assert(digits(video.id));
+ for(let i=0;i<30;i++){
+  const x=await graph(video.id,{query:{fields:'id,permalink_url,published,status'}});
+  assert(x.id===video.id);
+  if(x.published===true && x.status?.video_status==='ready' && x.permalink_url){
+   const permalink=new URL(x.permalink_url,'https://www.facebook.com');
+   assert(['https://www.facebook.com','https://facebook.com'].includes(permalink.origin));
+   return {id:x.id,url:permalink.href,format:'video'};
+  }
+  assert(x.status?.video_status!=='error');
+  await sleep(3000);
+ }
+ throw Error('facebook_video_not_verified');
+}
+async function instagramVideo({graph,igId},url){
+ const draft=await graphPost(graph,igId+'/media',{media_type:'REELS',video_url:url,share_to_feed:'true',caption:videoCaption});
+ assert(digits(draft.id));
+ let ready=false;
+ for(let i=0;i<30;i++){
+  const status=(await graph(draft.id,{query:{fields:'status_code'}})).status_code;
+  if(status==='FINISHED'){ready=true;break;}
+  assert(status==='IN_PROGRESS');await sleep(4000);
+ }
+ assert(ready);
+ const result=await graphPost(graph,igId+'/media_publish',{creation_id:draft.id});assert(digits(result.id));
+ const x=await graph(result.id,{query:{fields:'id,media_product_type,media_type,permalink'}});
+ assert(x.id===result.id&&x.media_type==='VIDEO'&&x.media_product_type==='REELS'&&/^https:\/\/www\.instagram\.com\/reel\//.test(x.permalink));
+ return {id:x.id,url:x.permalink,format:'video'};
+}
 const expectedYouTubeChannel='UCeNL_HfBioRpq6N0rUhdhlQ';
 async function facebook({graph,pageId},slides){
  const attached=[];
@@ -126,7 +161,7 @@ async function youtube(bytes){
  const resp=await safeFetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({client_id:YOUTUBE_CLIENT_ID,client_secret:YOUTUBE_CLIENT_SECRET,refresh_token:YOUTUBE_REFRESH_TOKEN,grant_type:'refresh_token'})});
  if(!resp.ok)throw Error('youtube_http_'+resp.status);
  const {access_token}=await resp.json(); assert(access_token);
- const metadata={snippet:{title,description:description+'\n\nGrown-ups: find the printable pack in the Hen & Bea shop:\n'+destination+'\n\n#Shorts #SATPIN #Phonics',categoryId:'27',defaultLanguage:'en-GB'},status:{privacyStatus:'public',selfDeclaredMadeForKids:true}};
+ const metadata={snippet:{title,description:videoCaption??description+'\n\nGrown-ups: find the printable pack in the Hen & Bea shop:\n'+destination+'\n\n#Shorts #SATPIN #Phonics',categoryId:'27',defaultLanguage:'en-GB'},status:{privacyStatus:'public',selfDeclaredMadeForKids:true}};
  // The established upload-only credential cannot change an uploaded video's privacy.
  // Confirming the response channel protects the receipt; the credential used here is
  // the same verified Sapiver Press credential used by the Daily Brief.
@@ -154,6 +189,10 @@ async function run(){
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London'}).format(new Date());
  assert(req.command==='PUBLISH_HEN_BEA_PHONICS_CAROUSEL' && date===today && date>='2026-12-12' && age>=-60e3 && age<30*60e3 && !fs.existsSync(receipt));
  ({destination,title,description,caption}=req);
+ if(req.videoCaption!==undefined){
+  assert(date==='2026-12-16' && destination==='https://suite.sapiverpress.co.uk/shop/phonics/first-sounds/' && req.videoCaption==="Can your little reader spot Hen’s tap? 💧 Say the sounds, blend the word, then find it in the picture. First Sounds is our £2.24 printable phonics pack for early readers to read, trace and colour.\n\nGet First Sounds: https://suite.sapiverpress.co.uk/shop/phonics/first-sounds/\n\n#Phonics #SATPIN #EarlyReading #PrintableActivities #HenAndBea");
+  videoCaption=req.videoCaption;
+ }
  const shopProduct=destination.match(/^https:\/\/suite\.sapiverpress\.co\.uk\/shop\/phonics\/(first-sounds|sounds-side-by-side|one-more-letter|satpin-word-explorers|complete-satpin-bundle)\/$/);
  assert(shopProduct,'Choose an exact Hen & Bea direct-shop product link');
  const checkoutStatusURL='https://suite.sapiverpress.co.uk/api/phonics-live?action=status'+(shopProduct[1]==='first-sounds'?'':'&pack='+shopProduct[1]);
@@ -168,7 +207,7 @@ async function run(){
   assert(sha(image)===req.sha256[name]);
   if(name.endsWith('.jpg'))assert(image[0]===255&&image[1]===216&&image.length<=2_000_000);
   else assert(image.length<=12_000_000);
-  if(name==='short.mp4')continue;
+  if(name==='short.mp4'&&!videoCaption)continue;
   const url='https://raw.githubusercontent.com/sapiverpress-studio/SapiverPress_comic_public/'+commit+'/'+path;
   const remote=await safeFetch(url);
   assert(remote.ok&&sha(Buffer.from(await remote.arrayBuffer()))===req.sha256[name]);
@@ -177,6 +216,7 @@ async function run(){
  const video=JSON.parse(execFileSync('ffprobe',['-v','error','-show_format','-show_streams','-of','json',dir+'/short.mp4'],{encoding:'utf8'}));
  const v=video.streams.find(s=>s.codec_type==='video');
  assert(v?.codec_name==='h264'&&v.width===1080&&v.height===1920&&v.pix_fmt==='yuv420p'&&+video.format.duration>=8&&+video.format.duration<=30);
+ if(videoCaption)assert(video.streams.some(s=>s.codec_type==='audio'&&s.codec_name==='aac'));
  git('fetch','origin','main'); assert(git('rev-parse','origin/main')===commit);
  const state=Object.fromEntries(channels.map(k=>[k,{status:'reserved'}]));
  function save(message){
@@ -188,8 +228,8 @@ async function run(){
  let accounts;
  const posts={
   pinterest:()=>pinterest(urls['pin.jpg'],fs.readFileSync(dir+'/short.mp4')),
-  facebook:async()=>facebook(accounts??=await targets(),slides),
-  instagram:async()=>instagram(accounts??=await targets(),slides),
+  facebook:async()=>(videoCaption?facebookVideo(accounts??=await targets(),urls['short.mp4']):facebook(accounts??=await targets(),slides)),
+  instagram:async()=>(videoCaption?instagramVideo(accounts??=await targets(),urls['short.mp4']):instagram(accounts??=await targets(),slides)),
   youtube:()=>youtube(fs.readFileSync(dir+'/short.mp4')),
  };
  let failed=false;
@@ -209,3 +249,4 @@ async function run(){
  if(failed)process.exitCode=1;
 }
 run().catch(()=>{console.error('PHONICS_CAROUSEL_ABORTED: date, publication gate, assets, or receipt could not be verified');process.exitCode=1;});
+
