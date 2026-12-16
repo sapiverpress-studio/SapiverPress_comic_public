@@ -12,7 +12,7 @@ Etsy, email, Stories, TikTok, or paid advertising.
    `eyebrow`, `title`, and `body`; a slide may include a short practice
    `symbol` in place of the artwork. Add top-level `footer` (short website
    address and book title), `title`, `description`, `caption`, and
-   `destination` (exact matching live companion URL). Do not put links in the
+   `destination` (exact matching live paid product URL on `https://suite.sapiverpress.co.uk/shop/phonics/`). Use the companion book only to check the lesson and artwork. The publisher checks the exact shop route and that checkout is accepting orders before attempting any post. Do not put links in the
    title, description or caption themselves; the publisher appends the checked link.
 2. Install Pillow and FFmpeg in the rendering environment. Extract the original
    Andika Regular/Bold 7.000 files. Run
@@ -34,6 +34,6 @@ Etsy, email, Stories, TikTok, or paid advertising.
 
 YouTube does not make URLs in Shorts descriptions clickable. The workflow
 includes the exact link in the description and the renderer puts the site
-address on screen. Facebook and Pinterest posts link to the companion book.
+address on screen. Facebook and Pinterest posts link directly to the matching shop product. The Instagram carousel and YouTube Short also show `suite.sapiverpress.co.uk/shop` so viewers can find it without a tappable link.
 
 If Pinterest cannot prepare its video, the workflow uses the reviewed cover as a regular image Pin with the same link. It attempts the Pin creation only once.
