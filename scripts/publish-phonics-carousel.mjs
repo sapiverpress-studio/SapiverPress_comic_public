@@ -126,7 +126,7 @@ async function youtube(bytes){
  const resp=await safeFetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({client_id:YOUTUBE_CLIENT_ID,client_secret:YOUTUBE_CLIENT_SECRET,refresh_token:YOUTUBE_REFRESH_TOKEN,grant_type:'refresh_token'})});
  if(!resp.ok)throw Error('youtube_http_'+resp.status);
  const {access_token}=await resp.json(); assert(access_token);
- const metadata={snippet:{title,description:description+'\n\nFree Hen & Bea phonics and colouring:\n'+destination+'\n\n#Shorts #SATPIN #Phonics',categoryId:'27',defaultLanguage:'en-GB'},status:{privacyStatus:'public',selfDeclaredMadeForKids:true}};
+ const metadata={snippet:{title,description:description+'\n\nGrown-ups: find the printable pack in the Hen & Bea shop:\n'+destination+'\n\n#Shorts #SATPIN #Phonics',categoryId:'27',defaultLanguage:'en-GB'},status:{privacyStatus:'public',selfDeclaredMadeForKids:true}};
  // The established upload-only credential cannot change an uploaded video's privacy.
  // Confirming the response channel protects the receipt; the credential used here is
  // the same verified Sapiver Press credential used by the Daily Brief.
@@ -154,9 +154,13 @@ async function run(){
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London'}).format(new Date());
  assert(req.command==='PUBLISH_HEN_BEA_PHONICS_CAROUSEL' && date===today && date>='2026-12-12' && age>=-60e3 && age<30*60e3 && !fs.existsSync(receipt));
  ({destination,title,description,caption}=req);
- assert(/^https:\/\/hen-bea-satpin\.netlify\.app\/books\/(first-sounds|sounds-side-by-side|one-more-letter|word-explorers)\/$/.test(destination));
+ const shopProduct=destination.match(/^https:\/\/suite\.sapiverpress\.co\.uk\/shop\/phonics\/(first-sounds|sounds-side-by-side|one-more-letter|satpin-word-explorers|complete-satpin-bundle)\/$/);
+ assert(shopProduct,'Choose an exact Hen & Bea direct-shop product link');
+ const checkoutStatusURL='https://suite.sapiverpress.co.uk/api/phonics-live?action=status'+(shopProduct[1]==='first-sounds'?'':'&pack='+shopProduct[1]);
  assert(typeof title==='string' && title.length>=10 && title.length<=100 && typeof description==='string' && description.length>=20 && description.length<=450 && typeof caption==='string' && caption.length>=20 && caption.length<=1800 && !/https?:\/\//i.test(title+' '+description+' '+caption));
- const publicPage=await safeFetch(destination); assert(publicPage.ok && /colouring/i.test(await publicPage.text()));
+ const [publicPage,checkoutStatus]=await Promise.all([safeFetch(destination),safeFetch(checkoutStatusURL)]);
+ assert(publicPage.ok && /Buy|checkout/i.test(await publicPage.text()),'Direct-shop product page is not ready');
+ assert(checkoutStatus.ok && (await checkoutStatus.json()).ready===true,'Direct-shop checkout is not ready; no posts were sent');
  const files=['01.jpg','02.jpg','03.jpg','04.jpg','pin.jpg','short.mp4'];
  const urls={};
  for(const name of files){
