@@ -1,0 +1,19 @@
+{
+  "command": "PUBLISH_APPROVED_HEN_BEA_STILLS",
+  "campaign": "activity",
+  "title": "Two new printable activity packs | Woodland Tracks and Float or Sink",
+  "description": "Follow a woodland maze or colour Hen and Bea folding a paper boat. Three printable age editions in each pack, ages 4–7.",
+  "caption": "Two new screen-free activity packs for ages 4–7. Follow the woodland trail to an acorn, or colour Hen and Bea making a paper boat. Each £3.59 pack includes all three age editions, with mazes, colouring and more.",
+  "links": [
+    "https://suite.sapiverpress.co.uk/shop/activity/woodland-tracks/",
+    "https://suite.sapiverpress.co.uk/shop/activity/float-or-sink/"
+  ],
+  "sha256": {
+    "01.jpg": "594e15806a5401b76f732d4f59fd01b101c058939086643c4733adcc47e0e81c",
+    "02.jpg": "78eca11f6b49ae03357feca440f0d73620a66b40aa6eee6a76fb5240be600639",
+    "03.jpg": "693106696771431a6604c0322a5ede005de5bf42c6efbbe6a2ebc6c77ddc9c26",
+    "04.jpg": "6069835d797240ca9ada4867a2245a302680f14a25763c112b200f8f5d4bda6c",
+    "pin.jpg": "7d0a38e240e3dc791a2349c9dde1c754c01e5adea2d4400c6e8b25c4a4e0e1d3"
+  },
+  "requestedAt": "2026-12-17T07:40:03.848Z"
+}

@@ -1,0 +1,18 @@
+{
+  "command": "PUBLISH_APPROVED_HEN_BEA_STILLS",
+  "campaign": "phonics",
+  "title": "Three sounds, one word: nip | Hen & Bea Sounds Side by Side",
+  "description": "Point to n, i and p, then blend them into nip. Read it and colour the real crab scene from Sounds Side by Side.",
+  "caption": "Can your little reader blend n, i and p into nip? Then colour the crab scene. Sounds Side by Side is a £2.24 printable phonics pack from Hen & Bea.",
+  "links": [
+    "https://suite.sapiverpress.co.uk/shop/phonics/sounds-side-by-side/"
+  ],
+  "sha256": {
+    "01.jpg": "0b4ad5b6597d8f69a9f065afa9ad095d3f826b238d35ac1069c24b357b6351d8",
+    "02.jpg": "26ad7a2a54739035753295a9a314db48cde011a941921f39906e5f96c2980fde",
+    "03.jpg": "835450d15e656095fb90b5d068131871cd0d9734af8e6338c5eb4c607a4857b2",
+    "04.jpg": "b26966a48aa066f87b9730a63ae7cd6fed70618d6d9f8f7b0bd36127eb853918",
+    "pin.jpg": "cf62b2c334f971f4727058b806d1c8982282b58104b50fec14ffa48875a902ea"
+  },
+  "requestedAt": "2026-12-17T07:40:03.845Z"
+}
