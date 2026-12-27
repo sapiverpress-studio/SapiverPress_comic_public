@@ -2,7 +2,7 @@ name: Publish Ringing Piano music ad
 on:
   push:
     branches: [main]
-    paths: ['social/music-discovery/2026-12-27/request.json']
+    paths: ['social/music-discovery/2026-12-27/request-v2.json']
 permissions:
   contents: write
 concurrency:

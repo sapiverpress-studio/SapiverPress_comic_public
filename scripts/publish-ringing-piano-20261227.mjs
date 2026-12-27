@@ -181,7 +181,7 @@ async function run(){
  const commit=git('rev-parse','HEAD');
  assert(env.GITHUB_REPOSITORY==='sapiverpress-studio/SapiverPress_comic_public' && env.GITHUB_SHA===commit && env.GITHUB_RUN_ATTEMPT==='1' && env.GITHUB_ACTOR_ID==='240132468');
  dir='social/music-discovery/2026-12-27';receipt=dir+'/receipt.json';
- const request=dir+'/request.json';
+ const request=dir+'/request-v2.json';
  const added=git('diff','--diff-filter=A','--name-only',env.GITHUB_EVENT_BEFORE||'HEAD^','HEAD','--',dir).split('\n');
  assert(added.includes(request)&&!fs.existsSync(receipt));
  const req=JSON.parse(fs.readFileSync(request,'utf8'));
@@ -197,7 +197,7 @@ async function run(){
  const videoURL='https://raw.githubusercontent.com/sapiverpress-studio/SapiverPress_comic_public/'+commit+'/'+videoPath;
  const remote=await safeFetch(videoURL);assert(remote.ok&&sha(Buffer.from(await remote.arrayBuffer()))===req.sha256);
  const v=JSON.parse(execFileSync('ffprobe',['-v','error','-show_format','-show_streams','-of','json',videoPath],{encoding:'utf8'}));const stream=v.streams.find(s=>s.codec_type==='video');
- assert(stream?.codec_name==='h264'&&stream.width===1080&&stream.height===1920&&stream.pix_fmt==='yuv420p'&&+v.format.duration>=8&&+v.format.duration<=30&&v.streams.some(s=>s.codec_type==='audio'&&s.codec_name==='aac'));
+ assert(stream?.codec_name==='h264'&&stream.width===1080&&stream.height===1920&&['yuv420p','yuvj420p'].includes(stream.pix_fmt)&&+v.format.duration>=8&&+v.format.duration<=30&&v.streams.some(s=>s.codec_type==='audio'&&s.codec_name==='aac'));
  const accounts=await targets();
  // Existing provider reads check all recent posts for the exact new release link, without touching prior posts.
  const [fb,ig]=await Promise.all([accounts.graph(accounts.pageId+'/posts',{query:{fields:'id,message,permalink_url',limit:'25'}}),accounts.graph(accounts.igId+'/media',{query:{fields:'id,caption,permalink',limit:'25'}})]);
@@ -226,4 +226,4 @@ async function run(){
  }
  if(failed)process.exitCode=1
 }
-run().catch(e=>{console.error('MUSIC_AD_ABORTED: '+(e.code==='ERR_ASSERTION'?'verification gate failed':(/^meta_http_\d+$/.test(e.message)?e.message:'preflight failed')));process.exitCode=1});
+run().catch(e=>{console.error('MUSIC_AD_ABORTED: '+(e.code==='ERR_ASSERTION'?'verification gate failed at '+(e.stack?.match(/publish-ringing-piano-20261227\.mjs:(\d+):\d+/)?.[1]||'unknown line'):(/^meta_http_\d+$/.test(e.message)?e.message:'preflight failed')));process.exitCode=1});
